@@ -82,6 +82,7 @@ func (l *diagnosticLog) flush() error {
 		l.timer = nil
 	}
 	batch := l.pending
+	size := l.pendingBytes
 	l.pending = nil
 	l.pendingBytes = 0
 	l.mu.Unlock()
@@ -91,23 +92,18 @@ func (l *diagnosticLog) flush() error {
 	err := os.MkdirAll(filepath.Dir(l.filename), 0700)
 	var written int
 	if err == nil {
-		size := 0
-		for _, b := range batch {
-			size += len(b)
-		}
 		err = rotateLog(l.filename, l.limit, int64(size))
 	}
 	if err == nil {
+		buf := make([]byte, 0, size)
+		for _, b := range batch {
+			buf = append(buf, b...)
+		}
 		var f *os.File
 		f, err = os.OpenFile(l.filename, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 		if err == nil {
-			for _, b := range batch {
-				if _, err = f.Write(b); err != nil {
-					break
-				}
-				written++
-			}
-			if err == nil {
+			if _, err = f.Write(buf); err == nil {
+				written = len(batch)
 				err = f.Sync()
 			}
 			if closeErr := f.Close(); err == nil {

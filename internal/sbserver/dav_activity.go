@@ -155,10 +155,22 @@ func (a *davActivity) snapshotRevision() ([]davTransfer, uint64) {
 	return out, revision
 }
 func (a *davActivity) snapshotState() ([]davTransfer, uint64, davActivityTotals) {
+	out, revision, totals, _ := a.snapshotForClient(0, false)
+	return out, revision, totals
+}
+func (a *davActivity) snapshotForClient(after uint64, allowPartial bool) ([]davTransfer, uint64, davActivityTotals, bool) {
 	a.mu.Lock()
 	totals := a.totals
 	totals.Active = len(a.active)
-	out := append([]davTransfer{}, a.recent...)
+	revision := a.revision
+	partial := allowPartial && revision == after
+	var out []davTransfer
+	if partial {
+		out = make([]davTransfer, 0, len(a.active))
+	} else {
+		out = make([]davTransfer, 0, len(a.recent)+len(a.active))
+		out = append(out, a.recent...)
+	}
 	for _, v := range a.active {
 		transfer := v.snapshot()
 		out = append(out, transfer)
@@ -168,10 +180,9 @@ func (a *davActivity) snapshotState() ([]davTransfer, uint64, davActivityTotals)
 			totals.DownloadBytes += transfer.Bytes
 		}
 	}
-	revision := a.revision
 	a.mu.Unlock()
 	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
-	return out, revision, totals
+	return out, revision, totals, partial
 }
 
 // Long polling preserves ordinary authenticated HTTP and reverse-proxy support.
@@ -218,19 +229,10 @@ func (d *davService) activityHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	transfers, revision, totals := d.activity.snapshotState()
 	// Opt-in progress deltas omit unchanged history. Lifecycle changes and
 	// initial/reconnected requests always return the full bounded snapshot.
-	partial := r.URL.Query().Get("watch") == "1" && r.URL.Query().Get("delta") == "1" && after == revision
-	if partial {
-		live := make([]davTransfer, 0, totals.Active)
-		for _, transfer := range transfers {
-			if transfer.Ended == 0 {
-				live = append(live, transfer)
-			}
-		}
-		transfers = live
-	}
+	allowPartial := r.URL.Query().Get("watch") == "1" && r.URL.Query().Get("delta") == "1"
+	transfers, revision, totals, partial := d.activity.snapshotForClient(after, allowPartial)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, map[string]any{"transfers": transfers, "partial": partial, "revision": strconv.FormatUint(revision, 10), "summary": totals, "snapshot_ms": time.Now().UnixMilli(), "stats_scope": "since_server_start", "scope": "server_transport_only", "client_restore_status": "not_reported", "history_limit": 200})
 }

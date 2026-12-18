@@ -13,7 +13,7 @@ SpeedBackup Server 是 SpeedBackup 專用遠端儲存 backend。它不是 WebDAV
 - server-side `size + SHA-256` 完整性驗證。
 - session staging，未 commit 資料永不成為正式 generation。
 - immutable generation manifest；commit 原子發布。
-- 可續傳 object upload。
+- 完整 object upload。
 - manifest diff 由 server 回覆。
 - generation guard 防止舊 client 覆蓋新 generation。
 - app_details seedless/taint policy 可由 server 統一計算。
@@ -121,7 +121,7 @@ GET /api/v1/capabilities
   "features": {
     "atomic_publish": true,
     "content_addressed_objects": true,
-    "resumable_upload": true,
+    "resumable_upload": false,
     "sha256_verify": true,
     "manifest_diff": true,
     "generation_guard": true,
@@ -239,46 +239,13 @@ Content-Type: application/octet-stream
 
 完成時 server 重新讀檔計算 SHA-256；不相等回 `409` 並刪除 `.part`。
 
-### 8.2 續傳 PATCH
+### 8.2 查詢物件狀態
 
-先查：
-
-```http
-HEAD /api/v1/sessions/{session_id}/objects/{sha256}
-```
-
-Response headers：
-
-```text
-Upload-Offset: <received bytes>
-Upload-Length: <total bytes>
-Upload-Complete: 0|1
-```
-
-續傳：
-
-```http
-PATCH /api/v1/sessions/{session_id}/objects/{sha256}
-Upload-Offset: <exact current offset>
-Upload-Length: <total size>
-```
-
-server 只接受 append-at-exact-offset；offset 不一致回 `409`，client 必須重新 HEAD，不可盲 append。
+HEAD 回傳 Upload-Length 和 Upload-Complete。中斷後重新 PUT 完整物件，完成後才可提交。
 
 ### 8.3 Session 內並行上傳
 
-v0.2.0-go2 允許同一 session 的不同 SHA-256 object 並行上傳；同一 object 由 object lock 串行化。
-
-Session finalization 使用 read/write gate：
-
-```text
-upload                   -> shared/read gate
-verify / commit / delete  -> exclusive/write gate
-```
-
-因此 verify/commit/delete 一定等待正在傳輸的 object request 結束，不會在 upload body 尚未完成時驗證、發布或刪除 session。每個 upload request 在開始接收 body **之前**先把 `expected_size` 寫入新的 append-only session metadata version；若 request body 中途斷線，HEAD 用 `.part` 實際檔案大小回 offset、用 session metadata 回原始 total。每次 upload 進度落盤時，uploads map 都在 metadata lock 下重新讀取、合併，再發布新的 immutable metadata version，避免並行 object 完成時互相覆蓋進度。
-
-同一 SHA-256 object 的 `Upload-Length` 在 session 內固定；續傳時不得改變。`.part` 若已大於宣告總長度或 `.ready` 大小與 hash identity 不一致，server 回 `409`。
+不同 SHA-256 物件可並行上傳，同一物件由物件鎖串行處理。上傳持有 session 的讀鎖，驗證、提交與刪除取得寫鎖後執行。每個物件在同一 session 的預期長度固定，完成狀態在 metadata 鎖內合併。
 
 ## 9. Verify
 

@@ -2,34 +2,26 @@
   'use strict';
   const I18N = {
     'zh-TW': {
-      admin_user:'管理員帳號', admin_password:'密碼', confirm_password:'確認密碼', login_hint: '使用管理員帳號密碼登入。忘記密碼可在伺服器本機重設，不必保存登入 Token。', token: '管理 / API Token', login: '登入',
-      webdav: '分享設定', webdav_sub: 'WebDAV 帳號、目錄與連線設定', dashboard: '儀表板', profiles: '分享與備份', sessions: '傳輸工作階段', manifests: 'Manifest', storage: '儲存空間', events: '事件日誌', settings: '設定',
+      admin_user:'管理員帳號', admin_password:'密碼', confirm_password:'確認密碼', login_hint: '使用管理員帳號密碼登入。忘記密碼可在伺服器本機重設，不必保存登入 Token。', login: '登入',
+      webdav: '分享設定', webdav_sub: 'WebDAV 帳號、目錄與連線設定', dashboard: '儀表板', profiles: '分享與備份', events: '事件日誌', settings: '設定',
       connected: '伺服器已連線', logout: '登出', refresh: '重新整理',
-      dashboard_sub: '伺服器、協議與儲存狀態總覽', profiles_sub: '分享目錄與近期傳輸中的備份', sessions_sub: '備份與恢復的檔案傳輸進度及近期紀錄', manifest_sub: '查看目前 generation 的完整 manifest', storage_sub: 'CAS object store 與安全孤兒清理', events_sub: '伺服器端 audit events', settings_sub: '外觀、開機自啟、管理員密碼與伺服器資訊',
-      uptime: '運行時間', objects: '物件數', object_bytes: '物件容量', generations: 'Generation', session_count: 'Sessions', profile_count: 'Profiles', protocol: '協議', version: '版本', root: '備份根目錄', listen: '監聽位址', server_info: '伺服器資訊', capabilities: 'Capabilities',
-      device: '裝置', profile: 'Profile', generation: 'Generation', entries: '項目數', logical_size: '邏輯容量', state: '狀態', created: '建立時間', updated: '更新時間', uploaded: '已上傳', committed: '已提交', open: '進行中',
-      choose_profile: '選擇裝置 / Profile', load_manifest: '載入 Manifest', search: '搜尋路徑 / App ID', path: '路徑', size: '大小', sha256: 'SHA-256', kind: '類型', app_id: 'App ID', no_data: '目前沒有資料',
-      cleanup_plan: '掃描孤兒物件', cleanup_execute: '刪除孤兒物件', cleanup_warning: '刪除前會重新掃描所有 generation；只有沒有任何 manifest 引用的 CAS blob 才會刪除。', orphan_count: '孤兒物件', orphan_bytes: '孤兒容量', cleanup_done: '清理完成', confirm_cleanup: '確定刪除目前所有未被任何 generation 引用的孤兒物件？',
-      language: '介面語言', auth_token: 'Token', rotate_token: '輪替 Token', rotate_warning: '輪替後舊 Token 立即失效。新 Token 只顯示一次。', rotate_confirm: '確定輪替伺服器 Token？目前 Android client / 其他瀏覽器會立即需要更新。', new_token: '新的 Token（只顯示一次）', copy: '複製',
-      time: '時間', event: '事件', message: '訊息', details: '明細', login_failed: '登入失敗，請確認 Token。', request_failed: '請求失敗', copied: '已複製', refresh_ok: '已重新整理',
-      feature_true: '支援', feature_false: '不支援', upload_objects: '上傳物件', logical_total: '邏輯總量',
+      dashboard_sub: '即時傳輸監看與伺服器狀態總覽', profiles_sub: '分享目錄與近期傳輸中的備份', events_sub: '伺服器端操作與稽核事件', settings_sub: '外觀、開機自啟、關機配對與管理員密碼',
+      uptime: '運行時間', version: '版本', root: '備份根目錄', listen: '監聽位址', server_info: '伺服器資訊',
+      state: '狀態', no_data: '目前沒有資料', language: '介面語言', copy: '複製',
+      request_failed: '請求失敗', copied: '已複製', refresh_ok: '已重新整理',
     },
     'zh-CN': {
-      admin_user:'管理员账号', admin_password:'密码', confirm_password:'确认密码', login_hint: '使用管理员账号密码登录。忘记密码可在服务器本机重置，不必保存登录 Token。', token: '管理 / API Token', login: '登录',
-      webdav: '共享设置', webdav_sub: 'WebDAV 账号、目录与连接设置', dashboard: '仪表盘', profiles: '共享与备份', sessions: '传输会话', manifests: 'Manifest', storage: '存储空间', events: '事件日志', settings: '设置',
+      admin_user:'管理员账号', admin_password:'密码', confirm_password:'确认密码', login_hint: '使用管理员账号密码登录。忘记密码可在服务器本机重置，不必保存登录 Token。', login: '登录',
+      webdav: '共享设置', webdav_sub: 'WebDAV 账号、目录与连接设置', dashboard: '仪表盘', profiles: '共享与备份', events: '事件日志', settings: '设置',
       connected: '服务器已连接', logout: '退出', refresh: '刷新',
-      dashboard_sub: '服务器、协议与存储状态总览', profiles_sub: '共享目录与近期传输中的备份', sessions_sub: '备份与恢复的文件传输进度及近期记录', manifest_sub: '查看当前 generation 的完整 manifest', storage_sub: 'CAS object store 与安全孤儿清理', events_sub: '服务器端 audit events', settings_sub: '外观、开机自启、管理员密码与服务器信息',
-      uptime: '运行时间', objects: '对象数', object_bytes: '对象容量', generations: 'Generation', session_count: 'Sessions', profile_count: 'Profiles', protocol: '协议', version: '版本', root: '备份根目录', listen: '监听地址', server_info: '服务器信息', capabilities: 'Capabilities',
-      device: '设备', profile: 'Profile', generation: 'Generation', entries: '项目数', logical_size: '逻辑容量', state: '状态', created: '创建时间', updated: '更新时间', uploaded: '已上传', committed: '已提交', open: '进行中',
-      choose_profile: '选择设备 / Profile', load_manifest: '载入 Manifest', search: '搜索路径 / App ID', path: '路径', size: '大小', sha256: 'SHA-256', kind: '类型', app_id: 'App ID', no_data: '当前没有数据',
-      cleanup_plan: '扫描孤儿对象', cleanup_execute: '删除孤儿对象', cleanup_warning: '删除前会重新扫描所有 generation；只有没有任何 manifest 引用的 CAS blob 才会删除。', orphan_count: '孤儿对象', orphan_bytes: '孤儿容量', cleanup_done: '清理完成', confirm_cleanup: '确定删除当前所有未被任何 generation 引用的孤儿对象？',
-      language: '界面语言', auth_token: 'Token', rotate_token: '轮换 Token', rotate_warning: '轮换后旧 Token 立即失效。新 Token 只显示一次。', rotate_confirm: '确定轮换服务器 Token？当前 Android client / 其他浏览器会立即需要更新。', new_token: '新的 Token（只显示一次）', copy: '复制',
-      time: '时间', event: '事件', message: '消息', details: '详情', login_failed: '登录失败，请确认 Token。', request_failed: '请求失败', copied: '已复制', refresh_ok: '已刷新',
-      feature_true: '支持', feature_false: '不支持', upload_objects: '上传对象', logical_total: '逻辑总量',
+      dashboard_sub: '实时传输监控与服务器状态总览', profiles_sub: '共享目录与近期传输中的备份', events_sub: '服务器端操作与审计事件', settings_sub: '外观、开机自启、关机配对与管理员密码',
+      uptime: '运行时间', version: '版本', root: '备份根目录', listen: '监听地址', server_info: '服务器信息',
+      state: '状态', no_data: '当前没有数据', language: '界面语言', copy: '复制',
+      request_failed: '请求失败', copied: '已复制', refresh_ok: '已刷新',
     }
   };
 
-  const S = { setupRequired:false, localSetupAllowed:false, locale: SBPreferences.read('sb_locale') || 'zh-TW', page: 'dashboard', status: null, caps: null, storage: null, profiles: [] };
+  const S = { setupRequired:false, localSetupAllowed:false, locale: SBPreferences.read('sb_locale') || 'zh-TW', page: 'dashboard', status: null, caps: null, editAccount: '' };
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
   const t = (k) => I18N[S.locale]?.[k] ?? I18N['zh-TW'][k] ?? k;
@@ -93,6 +85,8 @@
   SBPreferences.subscribe(()=>{if(!$('appView').classList.contains('hidden'))void syncDesktopTheme();});
   async function refreshCore() {
     [S.status,S.caps] = await Promise.all([api('/api/v1/status'), api('/api/v1/capabilities')]);
+    const meta=$('serverMeta');
+    if(meta&&S.status)meta.textContent=`${S.status.listen||''} · ${formatDuration(S.status.uptime_seconds)}`;
     await syncDesktopTheme();
   }
 
@@ -129,10 +123,12 @@
     if(generation!==davGeneration)return;
     const shares=(dav.users||[]).map(user=>{
       const backups=[...new Set(activity.transfers.filter(x=>x.username===user.username&&x.backup).map(x=>x.backup))];
-      return `<tr><td data-label="${say('分享名稱','共享名称')}">${esc(user.username)}</td><td data-label="${t('state')}">${user.disabled?say('已停用','已停用'):user.anonymous?say('匿名分享','匿名共享'):say('帳密分享','账号密码共享')}</td><td class="mono" data-label="${say('分享目錄','共享目录')}">${esc(user.directory||say('預設帳號目錄','默认账号目录'))}</td><td data-label="${say('近期備份','近期备份')}">${backups.map(esc).join('<br>')||say('尚無可辨識的備份目錄','暂无可识别的备份目录')}</td></tr>`;
+      const stateBadge=user.disabled?`<span class="badge bad">${say('已停用','已停用')}</span>`:user.anonymous?`<span class="badge warn">${say('匿名分享','匿名共享')}</span>`:`<span class="badge good">${say('帳密分享','账号密码共享')}</span>`;
+      return `<tr><td data-label="${say('分享名稱','共享名称')}"><strong>${esc(user.username)}</strong></td><td data-label="${t('state')}">${stateBadge}</td><td class="mono" data-label="${say('分享目錄','共享目录')}">${esc(user.directory||say('預設帳號目錄','默认账号目录'))}</td><td data-label="${say('近期備份','近期备份')}">${backups.map(esc).join('<br>')||say('尚無可辨識的備份目錄','暂无可识别的备份目录')}</td><td data-label="${say('操作','操作')}"><button class="btn ghost edit-share" data-user="${esc(user.username)}">${say('編輯','编辑')}</button></td></tr>`;
     }).join('');
-    $('content').innerHTML=`<div class="section pad"><h3>${say('WebDAV 分享與近期備份','WebDAV 共享与近期备份')}</h3><div class="table-wrap"><table class="share-table"><thead><tr><th>${say('分享名稱','共享名称')}</th><th>${t('state')}</th><th>${say('分享目錄','共享目录')}</th><th>${say('近期傳輸中的備份名稱','近期传输中的备份名称')}</th></tr></thead><tbody>${shares||`<tr><td colspan="4">${say('尚未建立分享，請按「管理分享」設定。','尚未创建共享，请按“管理共享”设置。')}</td></tr>`}</tbody></table></div><p class="muted tiny">${say('備份名稱取自本次運行的近期傳輸路徑，並非磁碟完整清單。','备份名称取自本次运行的近期传输路径，并非磁盘完整列表。')}</p><button id="configureShares" class="btn ghost">${say('管理分享','管理共享')}</button></div>`;
-    $('configureShares').onclick=()=>setPage('webdav');
+    $('content').innerHTML=`<div class="section pad"><h3>${say('WebDAV 分享與近期備份','WebDAV 共享与近期备份')}</h3><div class="table-wrap"><table class="share-table"><thead><tr><th>${say('分享名稱','共享名称')}</th><th>${t('state')}</th><th>${say('分享目錄','共享目录')}</th><th>${say('近期傳輸中的備份名稱','近期传输中的备份名称')}</th><th>${say('操作','操作')}</th></tr></thead><tbody>${shares||`<tr><td colspan="5">${say('尚未建立分享，請按「管理分享」設定。','尚未创建共享，请按“管理共享”设置。')}</td></tr>`}</tbody></table></div><p class="muted tiny">${say('備份名稱取自本次運行的近期傳輸路徑，並非磁碟完整清單。','备份名称取自本次运行的近期传输路径，并非磁盘完整列表。')}</p><button id="configureShares" class="btn ghost">${say('管理分享','管理共享')}</button></div>`;
+    document.querySelectorAll('.edit-share').forEach(b=>b.onclick=()=>{S.editAccount=b.dataset.user;setPage('webdav');});
+    $('configureShares').onclick=()=>{S.editAccount='';setPage('webdav');};
   }
 
   async function renderEvents(){
@@ -141,12 +137,41 @@
     const rows=await api('/api/v1/admin/events?limit=300');
     if(generation!==davGeneration)return;
     const html=rows.map(e=>{
-      const dav=e.event==='webdav_transfer'&&e.details?.operation;
-      const timestamp=dav&&e.details.started_ms?SBDAVMonitor.occurrence(e.details.started_ms).full:formatTime(e.unix);
-      const label=dav?SBDAVMonitor.purpose(e.details,say)+' · '+e.message:e.message;
-      return `<div class="event-row"><div>${esc(timestamp)}</div><div class="mono">${esc(e.event)}</div><div><strong>${esc(label)}</strong><div class="mono muted tiny">${esc(JSON.stringify(e.details||{}))}</div></div></div>`;
+      const d=e.details||{};
+      const dav=e.event==='webdav_transfer'&&d.operation;
+      const timestamp=dav&&d.started_ms?SBDAVMonitor.occurrence(d.started_ms).full:formatTime(e.unix);
+      const label=dav?SBDAVMonitor.purpose(d,say)+' · '+e.message:e.message;
+      const failed=e.message==='failed'||d.state==='failed'||(d.http_status>=400);
+      const op=dav?String(d.operation):'';
+      const summaryParts=[];
+      if(d.username)summaryParts.push(d.username);
+      if(d.destination)summaryParts.push((d.path||d.file||'')+' → '+d.destination);
+      else if(d.path||d.file)summaryParts.push(d.path||d.file);
+      if(d.bytes>0)summaryParts.push(SBDAVMonitor.formatBytes(d.bytes));
+      if(d.http_status)summaryParts.push('HTTP '+d.http_status);
+      if(d.error)summaryParts.push(d.error);
+      const summary=summaryParts.join(' · ');
+      const searchText=(timestamp+' '+e.event+' '+label+' '+summary).toLowerCase();
+      return `<div class="event-row" data-op="${esc(op)}" data-failed="${failed?'1':'0'}" data-search="${esc(searchText)}"><div class="mono tiny muted">${esc(timestamp)}</div><div class="mono tiny"><span class="badge ${failed?'bad':'good'}">${esc(op||e.event)}</span></div><div><strong>${esc(label)}</strong>${summary?`<div class="mono muted tiny event-summary">${esc(summary)}</div>`:''}<details class="event-json"><summary class="tiny">${say('原始 JSON','原始 JSON')}</summary><pre class="codebox tiny">${esc(JSON.stringify(d))}</pre></details></div></div>`;
     }).join('');
-    $('content').innerHTML=`<div class="toolbar"><a class="btn ghost" href="/api/v1/admin/diagnostics/export" download>${say('下載伺服器除錯包','下载服务器调试包')}</a></div><div class="section">${html||empty()}</div>`;
+    const root=$('content');
+    root.innerHTML=`<div class="toolbar"><input type="search" class="input event-search" placeholder="${say('搜尋檔名、帳號、錯誤…','搜索文件名、账号、错误…')}" aria-label="${say('搜尋事件','搜索事件')}"><div class="dav-filter-bar"><button type="button" class="btn ghost filter-pill" data-evf="all" aria-pressed="true">${say('全部','全部')}</button><button type="button" class="btn ghost filter-pill" data-evf="failed" aria-pressed="false">${say('僅失敗','仅失败')}</button><button type="button" class="btn ghost filter-pill" data-evf="PUT" aria-pressed="false">${say('上傳','上传')}</button><button type="button" class="btn ghost filter-pill" data-evf="GET" aria-pressed="false">${say('下載','下载')}</button></div><a class="btn ghost" href="/api/v1/admin/diagnostics/export" download>${say('下載伺服器除錯包','下载服务器调试包')}</a></div><div class="section event-list">${html||empty()}</div>`;
+    if(typeof root.querySelector==='function'){
+      let activeFilter='all';
+      const searchInput=root.querySelector('.event-search');
+      const pills=[...root.querySelectorAll('[data-evf]')];
+      const items=[...root.querySelectorAll('.event-row')];
+      const apply=()=>{
+        const q=(searchInput?.value||'').trim().toLowerCase();
+        for(const row of items){
+          const okFilter=activeFilter==='all'||(activeFilter==='failed'?row.dataset.failed==='1':row.dataset.op===activeFilter);
+          const okSearch=!q||(row.dataset.search||'').includes(q);
+          row.hidden=!(okFilter&&okSearch);
+        }
+      };
+      if(searchInput)searchInput.oninput=apply;
+      pills.forEach(b=>b.onclick=()=>{activeFilter=b.dataset.evf;pills.forEach(p=>p.setAttribute('aria-pressed',String(p.dataset.evf===activeFilter)));apply();});
+    }
   }
 
   async function renderSettings(){
@@ -156,8 +181,7 @@
     $('settingsLocale').value=S.locale;$('settingsLocale').onchange=e=>setLocale(e.target.value);
     const themeLabel=$('settingsThemeLabel');
     const appearance=document.createElement('div');appearance.className='appearance-options';
-    appearance.innerHTML=`<div class="theme-previews" role="group" aria-labelledby="settingsThemeLabel">${[['system','系統','系统'],['dark','深色','深色'],['black','深黑','深黑'],['white','白色','白色'],['space','動態星空','动态星空']].map(([value,tw,cn])=>`<button type="button" class="theme-choice" data-preview="${value}" aria-pressed="false"><span class="theme-sample" aria-hidden="true"><i></i><i></i></span>${say(tw,cn)}</button>`).join('')}</div>
-    <label class="field-label" for="settingsSurface">${say('介面風格','界面风格')}</label><select class="select" id="settingsSurface" aria-describedby="surfaceHint"><option value="classic">${say('經典（無玻璃效果）','经典（无玻璃效果）')}</option><option value="glass">${say('液態玻璃','液态玻璃')}</option><option value="miuix">miuix</option></select><p id="surfaceHint" class="muted tiny">${say('經典、液態玻璃或 miuix 圓角分組；皆可搭配明暗主題與強調色。','经典、液态玻璃或 miuix 圆角分组；均可搭配明暗主题与强调色。')}</p>
+    appearance.innerHTML=`<div class="theme-previews" role="group" aria-labelledby="settingsThemeLabel">${[['system','系統','系统'],['dark','深色','深色'],['black','深黑','深黑'],['white','白色','白色']].map(([value,tw,cn])=>`<button type="button" class="theme-choice" data-preview="${value}" aria-pressed="false"><span class="theme-sample" aria-hidden="true"><i></i><i></i></span>${say(tw,cn)}</button>`).join('')}</div>
     <label class="field-label" for="settingsAccent">${say('強調色','强调色')}</label><select class="select" id="settingsAccent"><option value="blue">${say('藍色','蓝色')}</option><option value="teal">${say('青綠','青绿')}</option><option value="violet">${say('紫色','紫色')}</option></select>
     <label class="field-label" for="settingsDensity">${say('排列密度','排列密度')}</label><select class="select" id="settingsDensity"><option value="comfortable">${say('舒適','舒适')}</option><option value="compact">${say('緊湊（桌面）','紧凑（桌面）')}</option></select>
     <p class="muted">${say('外觀立即套用，並自動同步到電腦提示窗；多個管理端以最後同步的外觀為準。手機保留適合觸控的間距。','外观立即应用，并自动同步到电脑提示窗；多个管理端以最后同步的外观为准。手机保留适合触控的间距。')}</p><button class="btn" id="resetAppearance">${say('還原外觀預設','恢复外观默认')}</button><p id="appearanceStatus" role="status" class="muted"></p><p class="muted tiny">OPPO Sans 4.0 · Copyright 2024 Guangdong OPPO Mobile Telecommunications Corp., Ltd. · <a href="/web/admin/OPPO-Sans-LICENSE.txt" target="_blank" rel="noopener">${say('字型授權','字体授权')}</a></p>`;
@@ -179,7 +203,7 @@
     appearance.querySelectorAll('[data-preference]').forEach(b=>b.onclick=()=>changeAppearance({[b.dataset.preference]:b.dataset.value}));
     $('resetAppearance').onclick=()=>appearanceResult(SBPreferences.reset());syncAppearance();
     const current=()=>generation===davGeneration&&S.page==='settings';
-    SBPowerSettings.mount({container:$('content'),api,current,preferences:SBPreferences});
+    SBPowerSettings.mount({container:$('content'),api,current,preferences:SBPreferences,say});
     let bootState=null;
     function drawBoot(state,message=''){
       if(!current())return;bootState=state;
@@ -364,8 +388,10 @@
       lastSavedPassword='';
       try{$('davAddress').value=localStorage.getItem('sb_dav_address:'+user?.username)||base;}catch(_){$('davAddress').value=base;}
     }
-    loadAccount(knownUsers[0]);
-    const editor=SBDAVEditor.create({initial:knownUsers[0]?snapshot():null,
+    const initialUser=knownUsers.find(u=>u.username===S.editAccount)||knownUsers[0];
+    S.editAccount='';
+    loadAccount(initialUser);
+    const editor=SBDAVEditor.create({initial:initialUser?snapshot():null,
       save:async(value,previous)=>{
         const body={...value};
         if(previous?.username===value.username&&value.password===lastSavedPassword)body.password='';
@@ -383,9 +409,14 @@
         updateShareAddress();
       }
     });shareEditor=editor;
+    function highlightAccount(){
+      const active=$('davUser').readOnly?$('davUser').value.trim():'';
+      document.querySelectorAll('.dav-account').forEach(b=>b.classList.toggle('active',!!active&&b.dataset.user===active));
+    }
     function drawAccounts(){
       $('davAccounts').innerHTML=knownUsers.map(u=>`<button class="btn ghost dav-account" data-user="${esc(u.username)}">${esc(u.username)} · ${u.disabled?say('已停用','已停用'):u.anonymous?say('匿名分享','匿名共享'):say('帳密連接','账号密码连接')}</button>`).join(' ')||empty();
-      document.querySelectorAll('.dav-account').forEach(b=>b.onclick=()=>{if(editor.busy())return;loadAccount(knownUsers.find(u=>u.username===b.dataset.user));editor.reset(snapshot());updateShareAddress();});
+      document.querySelectorAll('.dav-account').forEach(b=>b.onclick=()=>{if(editor.busy())return;loadAccount(knownUsers.find(u=>u.username===b.dataset.user));editor.reset(snapshot());highlightAccount();updateShareAddress();});
+      highlightAccount();
     }
     function commit(){
       const value=snapshot(),existing=knownUsers.some(u=>u.username===value.username);
@@ -400,7 +431,7 @@
       }
       if(!editor.dirty(value)){if(!editor.busy())setSaveStatus('saved',say('已儲存，伺服器已確認。','已保存，服务器已确认。'));updateConfig();return;}editor.submit(value);
     }
-    $('davNew').onclick=()=>{if(editor.busy())return;loadAccount(null);editor.reset(null);updateShareAddress();$('davUser').focus();};
+    $('davNew').onclick=()=>{if(editor.busy())return;loadAccount(null);editor.reset(null);highlightAccount();updateShareAddress();$('davUser').focus();};
     $('davNewAccount').onclick=$('davNew').onclick;
     $('davRename').onclick=()=>{if(editor.busy())return;$('davRenamePanel').hidden=false;$('davRenameName').value=$('davUser').value;$('davRenameStatus').textContent='';$('davRenameName').focus();};
     $('davRenameCancel').onclick=()=>{$('davRenamePanel').hidden=true;};
@@ -457,7 +488,7 @@
       const value=scriptConfig();
       try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);}else{const box=document.createElement('textarea');box.value=value;document.body.appendChild(box);box.select();const ok=document.execCommand('copy');box.remove();if(!ok)throw new Error('clipboard unavailable');}toast(t('copied'));}catch(e){$('davConfigHint').textContent=say('無法存取剪貼簿，請手動複製欄位內容。','无法访问剪贴板，请手动复制字段内容。');}
     };
-    drawAccounts();editor.reset(knownUsers[0]?snapshot():null);
+    drawAccounts();editor.reset(initialUser?snapshot():null);
     $('backToDashboard').onclick=()=>setPage('dashboard');
   }
 
@@ -478,7 +509,7 @@
     } catch(e) { if(generation!==davGeneration)return;if(e.status===401){logout();return;} reportUIError(e);$('content').innerHTML=`<div class="alert error">${esc(t('request_failed'))}: ${esc(e.message)}</div><a class="btn ghost" href="/api/v1/admin/diagnostics/export" download>${S.locale==='zh-CN'?'下载服务器调试包':'下載伺服器除錯包'}</a>`; }
   }
 
-  $('loginBtn').onclick=login; $('adminPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login();}); $('logoutBtn').onclick=logout;
+  $('loginBtn').onclick=login; $('adminUser').addEventListener('keydown',e=>{if(e.key==='Enter'){$('adminPassword').value?login():$('adminPassword').focus();}}); $('adminPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login();}); $('logoutBtn').onclick=logout;
   document.querySelectorAll('.locale-btn').forEach(b=>b.onclick=()=>setLocale(b.dataset.locale));
   $('localeSelect').onchange=e=>setLocale(e.target.value);
   document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>setPage(b.dataset.page));

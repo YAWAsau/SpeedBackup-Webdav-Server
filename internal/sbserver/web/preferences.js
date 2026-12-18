@@ -1,11 +1,14 @@
 (function(root){
   'use strict';
-  const choices={theme:['system','dark','black','white','space'],accent:['blue','teal','violet'],density:['comfortable','compact'],motion:['system','full','reduce'],surface:['classic','glass','miuix']};
-  const defaults={theme:'system',accent:'blue',density:'comfortable',motion:'system',surface:'classic'};
+  const choices={theme:['system','dark','black','white'],accent:['blue','teal','violet'],density:['comfortable','compact'],motion:['system','full','reduce']};
+  const defaults={theme:'system',accent:'blue',density:'comfortable',motion:'system'};
   const read=(key)=>{try{return localStorage.getItem(key);}catch(_){return null;}};
   const listeners=new Set();
   let current={...defaults,theme:read('sb_theme')||'system'};
-  try{Object.assign(current,JSON.parse(read('sb_appearance')||'{}'));}catch(_){}
+  try{
+    const saved=JSON.parse(read('sb_appearance')||'{}');
+    if(saved&&typeof saved==='object')for(const key of Object.keys(defaults))if(key in saved)current[key]=saved[key];
+  }catch(_){}
   function update(values){
     for(const key of Object.keys(defaults)){
       const value=values[key]??current[key];current[key]=choices[key].includes(value)?value:defaults[key];

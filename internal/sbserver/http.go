@@ -18,6 +18,16 @@ import (
 	"time"
 )
 
+type refRWMutex struct {
+	sync.RWMutex
+	refs int
+}
+
+type refMutex struct {
+	sync.Mutex
+	refs int
+}
+
 type HTTPServer struct {
 	store         *Store
 	listen        string
@@ -25,9 +35,9 @@ type HTTPServer struct {
 	tokenMu       sync.RWMutex
 	tokenHash     string
 	mapsMu        sync.Mutex
-	sessionGates  map[string]*sync.RWMutex
-	sessionMeta   map[string]*sync.Mutex
-	objectLocks   map[string]*sync.Mutex
+	sessionGates  map[string]*refRWMutex
+	sessionMeta   map[string]*refMutex
+	objectLocks   map[string]*refMutex
 	web           fs.FS
 	dav           *davService
 	adminAuth     *adminAuth
@@ -47,9 +57,9 @@ func NewHTTPHandler(store *Store, listen, tokenHash string, webFS fs.FS) http.Ha
 		listen:       listen,
 		started:      time.Now(),
 		tokenHash:    tokenHash,
-		sessionGates: map[string]*sync.RWMutex{},
-		sessionMeta:  map[string]*sync.Mutex{},
-		objectLocks:  map[string]*sync.Mutex{},
+		sessionGates: map[string]*refRWMutex{},
+		sessionMeta:  map[string]*refMutex{},
+		objectLocks:  map[string]*refMutex{},
 		web:          webFS,
 		dav:          newDAVService(store),
 		adminAuth:    newAdminAuth(store),
@@ -58,37 +68,61 @@ func NewHTTPHandler(store *Store, listen, tokenHash string, webFS fs.FS) http.Ha
 	return &managedHTTPHandler{Handler: s.routes(), stop: s.power.close}
 }
 
-func (s *HTTPServer) getGate(id string) *sync.RWMutex {
+func (s *HTTPServer) acquireGate(id string) (*sync.RWMutex, func()) {
 	s.mapsMu.Lock()
-	defer s.mapsMu.Unlock()
-	if x := s.sessionGates[id]; x != nil {
-		return x
+	x := s.sessionGates[id]
+	if x == nil {
+		x = &refRWMutex{}
+		s.sessionGates[id] = x
 	}
-	x := &sync.RWMutex{}
-	s.sessionGates[id] = x
-	return x
+	x.refs++
+	s.mapsMu.Unlock()
+	return &x.RWMutex, func() {
+		s.mapsMu.Lock()
+		x.refs--
+		if x.refs == 0 && s.sessionGates[id] == x {
+			delete(s.sessionGates, id)
+		}
+		s.mapsMu.Unlock()
+	}
 }
 
-func (s *HTTPServer) getMetaLock(id string) *sync.Mutex {
+func (s *HTTPServer) acquireMetaLock(id string) (*sync.Mutex, func()) {
 	s.mapsMu.Lock()
-	defer s.mapsMu.Unlock()
-	if x := s.sessionMeta[id]; x != nil {
-		return x
+	x := s.sessionMeta[id]
+	if x == nil {
+		x = &refMutex{}
+		s.sessionMeta[id] = x
 	}
-	x := &sync.Mutex{}
-	s.sessionMeta[id] = x
-	return x
+	x.refs++
+	s.mapsMu.Unlock()
+	return &x.Mutex, func() {
+		s.mapsMu.Lock()
+		x.refs--
+		if x.refs == 0 && s.sessionMeta[id] == x {
+			delete(s.sessionMeta, id)
+		}
+		s.mapsMu.Unlock()
+	}
 }
 
-func (s *HTTPServer) getObjectLock(key string) *sync.Mutex {
+func (s *HTTPServer) acquireObjectLock(key string) (*sync.Mutex, func()) {
 	s.mapsMu.Lock()
-	defer s.mapsMu.Unlock()
-	if x := s.objectLocks[key]; x != nil {
-		return x
+	x := s.objectLocks[key]
+	if x == nil {
+		x = &refMutex{}
+		s.objectLocks[key] = x
 	}
-	x := &sync.Mutex{}
-	s.objectLocks[key] = x
-	return x
+	x.refs++
+	s.mapsMu.Unlock()
+	return &x.Mutex, func() {
+		s.mapsMu.Lock()
+		x.refs--
+		if x.refs == 0 && s.objectLocks[key] == x {
+			delete(s.objectLocks, key)
+		}
+		s.mapsMu.Unlock()
+	}
 }
 
 func (s *HTTPServer) routes() http.Handler {
@@ -116,7 +150,6 @@ func (s *HTTPServer) routes() http.Handler {
 	public.HandleFunc("GET /web/admin/preferences.js", s.webAsset("web/preferences.js"))
 	public.HandleFunc("GET /web/admin/request.js", s.webAsset("web/request.js"))
 	public.HandleFunc("GET /web/admin/dav_editor.js", s.webAsset("web/dav_editor.js"))
-	public.HandleFunc("GET /web/admin/starfield.js", s.webAsset("web/starfield.js"))
 	public.HandleFunc("GET /web/admin/styles.css", s.webAsset("web/styles.css"))
 	public.HandleFunc("GET /web/admin/oppo-sans-4-6c7d5864c661.ttf", s.webAsset("web/oppo-sans-4-6c7d5864c661.ttf"))
 	public.HandleFunc("GET /web/admin/OPPO-Sans-LICENSE.txt", s.webAsset("web/OPPO-Sans-LICENSE.txt"))
@@ -137,7 +170,6 @@ func (s *HTTPServer) routes() http.Handler {
 	protected.HandleFunc("GET /api/v1/sessions/{id}", s.getSession)
 	protected.HandleFunc("DELETE /api/v1/sessions/{id}", s.deleteSession)
 	protected.HandleFunc("PUT /api/v1/sessions/{id}/objects/{sha}", s.putObject)
-	protected.HandleFunc("PATCH /api/v1/sessions/{id}/objects/{sha}", s.patchObject)
 	protected.HandleFunc("HEAD /api/v1/sessions/{id}/objects/{sha}", s.headObject)
 	protected.HandleFunc("POST /api/v1/sessions/{id}/verify", s.verifySession)
 	protected.HandleFunc("POST /api/v1/sessions/{id}/commit", s.commitSession)
@@ -297,7 +329,7 @@ func (s *HTTPServer) capabilities(w http.ResponseWriter, r *http.Request) {
 			"manual_shutdown_v1":                powerSupported(),
 			"atomic_publish":                    true,
 			"content_addressed_objects":         true,
-			"resumable_upload":                  true,
+			"resumable_upload":                  false,
 			"sha256_verify":                     true,
 			"manifest_diff":                     true,
 			"generation_guard":                  true,
@@ -385,7 +417,8 @@ func (s *HTTPServer) getSession(w http.ResponseWriter, r *http.Request) {
 
 func (s *HTTPServer) deleteSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	gate := s.getGate(id)
+	gate, releaseGate := s.acquireGate(id)
+	defer releaseGate()
 	gate.Lock()
 	defer gate.Unlock()
 	m, err := s.store.LoadSession(id)
@@ -405,26 +438,11 @@ func (s *HTTPServer) deleteSession(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func parseUploadHeaders(w http.ResponseWriter, r *http.Request) (int64, int64, bool) {
-	off, err := strconv.ParseInt(r.Header.Get("Upload-Offset"), 10, 64)
-	if err != nil || off < 0 {
-		writeErr(w, http.StatusBadRequest, "invalid Upload-Offset")
-		return 0, 0, false
-	}
-	total, err := strconv.ParseInt(r.Header.Get("Upload-Length"), 10, 64)
-	if err != nil || total < 0 {
-		writeErr(w, http.StatusBadRequest, "invalid Upload-Length")
-		return 0, 0, false
-	}
-	if off > total {
-		writeErr(w, http.StatusBadRequest, "offset exceeds Upload-Length")
-		return 0, 0, false
-	}
-	return off, total, true
-}
+var errUploadMetaWrite = errors.New("unable to persist upload metadata")
 
 func (s *HTTPServer) updateUploadContract(id, hash string, total int64) error {
-	lock := s.getMetaLock(id)
+	lock, releaseLock := s.acquireMetaLock(id)
+	defer releaseLock()
 	lock.Lock()
 	defer lock.Unlock()
 	m, err := s.store.LoadSession(id)
@@ -446,11 +464,15 @@ func (s *HTTPServer) updateUploadContract(id, hash string, total int64) error {
 	u.UpdatedUnix = nowUnix()
 	m.Uploads[hash] = u
 	m.UpdatedUnix = nowUnix()
-	return s.store.SaveSession(m)
+	if err := s.store.SaveSession(m); err != nil {
+		return errUploadMetaWrite
+	}
+	return nil
 }
 
 func (s *HTTPServer) finalizeUploadMeta(id, hash string, total, received int64, complete bool) error {
-	lock := s.getMetaLock(id)
+	lock, releaseLock := s.acquireMetaLock(id)
+	defer releaseLock()
 	lock.Lock()
 	defer lock.Unlock()
 	m, err := s.store.LoadSession(id)
@@ -473,41 +495,43 @@ func (s *HTTPServer) finalizeUploadMeta(id, hash string, total, received int64, 
 }
 
 func (s *HTTPServer) putObject(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Upload-Offset") == "" {
-		r.Header.Set("Upload-Offset", "0")
-	}
-	if r.Header.Get("Upload-Length") == "" && r.Header.Get("X-SpeedBackup-Size") != "" {
-		r.Header.Set("Upload-Length", r.Header.Get("X-SpeedBackup-Size"))
-	}
-	if r.Header.Get("Upload-Length") == "" {
-		if r.ContentLength < 0 {
-			writeErr(w, http.StatusLengthRequired, "Content-Length or Upload-Length required")
-			return
-		}
-		r.Header.Set("Upload-Length", strconv.FormatInt(r.ContentLength, 10))
-	}
-	s.patchObject(w, r)
-}
-
-func (s *HTTPServer) patchObject(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	hash := strings.ToLower(r.PathValue("sha"))
 	if ValidateIdentifier(id, "session_id") != nil || ValidateSHA256(hash) != nil {
 		writeErr(w, http.StatusBadRequest, "invalid session or sha256")
 		return
 	}
-	off, total, ok := parseUploadHeaders(w, r)
-	if !ok {
+	total := r.ContentLength
+	length := r.Header.Get("Upload-Length")
+	if length == "" {
+		length = r.Header.Get("X-SpeedBackup-Size")
+	}
+	if length != "" {
+		n, err := strconv.ParseInt(length, 10, 64)
+		if err != nil || n < 0 {
+			writeErr(w, http.StatusBadRequest, "invalid upload length")
+			return
+		}
+		total = n
+	}
+	if total < 0 {
+		writeErr(w, http.StatusLengthRequired, "upload length required")
 		return
 	}
-	gate := s.getGate(id)
+	gate, releaseGate := s.acquireGate(id)
+	defer releaseGate()
 	gate.RLock()
 	defer gate.RUnlock()
-	objLock := s.getObjectLock(id + ":" + hash)
+	objLock, releaseObj := s.acquireObjectLock(id + ":" + hash)
+	defer releaseObj()
 	objLock.Lock()
 	defer objLock.Unlock()
 	if err := s.updateUploadContract(id, hash, total); err != nil {
-		writeErr(w, http.StatusConflict, err.Error())
+		status := http.StatusConflict
+		if errors.Is(err, errUploadMetaWrite) {
+			status = http.StatusInternalServerError
+		}
+		writeErr(w, status, err.Error())
 		return
 	}
 	if err := os.MkdirAll(s.store.sessionObjectsDir(id), 0700); err != nil {
@@ -518,84 +542,55 @@ func (s *HTTPServer) patchObject(w http.ResponseWriter, r *http.Request) {
 	ready := s.store.readyPath(id, hash)
 	if st, err := os.Stat(ready); err == nil {
 		if st.Size() == total {
-			_ = s.finalizeUploadMeta(id, hash, total, total, true)
-			writeJSON(w, http.StatusOK, map[string]any{"sha256": hash, "received_size": total, "expected_size": total, "complete": true})
+			s.completeObjectUpload(w, id, hash, total)
 			return
 		}
 		writeErr(w, http.StatusConflict, "ready object size mismatch")
 		return
 	}
-	f, err := os.OpenFile(part, os.O_CREATE|os.O_RDWR, 0600)
+	f, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	st, err := f.Stat()
+	// The object lock protects this session's staging file through publication.
+	defer os.Remove(part)
+	n, copyErr := io.Copy(f, http.MaxBytesReader(w, r.Body, total))
+	if copyErr != nil || n != total {
+		f.Close()
+		writeErr(w, http.StatusBadRequest, "incomplete or oversized object")
+		return
+	}
+	err = f.Sync()
+	closeErr := f.Close()
+	if err != nil || closeErr != nil {
+		writeErr(w, http.StatusInternalServerError, "unable to persist object")
+		return
+	}
+	got, err := fileSHA256(part)
 	if err != nil {
-		_ = f.Close()
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if st.Size() != off {
-		_ = f.Close()
-		writeErr(w, http.StatusConflict, fmt.Sprintf("offset mismatch: server=%d client=%d", st.Size(), off))
+	if got != hash {
+		writeErr(w, http.StatusConflict, "sha256 mismatch")
 		return
 	}
-	if _, err := f.Seek(off, io.SeekStart); err != nil {
-		_ = f.Close()
+	if err := os.Rename(part, ready); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	remaining := total - off
-	lr := &io.LimitedReader{R: r.Body, N: remaining + 1}
-	n, err := io.Copy(f, lr)
-	if err != nil {
-		_ = f.Truncate(off)
-		_ = f.Close()
-		writeErr(w, http.StatusBadRequest, "upload body error: "+err.Error())
+	s.completeObjectUpload(w, id, hash, total)
+}
+
+// Both PUT paths hold the session gate and object lock. Keep the verified
+// .ready file on failure so the next PUT can retry just the metadata commit.
+func (s *HTTPServer) completeObjectUpload(w http.ResponseWriter, id, hash string, total int64) {
+	if err := s.finalizeUploadMeta(id, hash, total, total, true); err != nil {
+		writeErr(w, http.StatusInternalServerError, errUploadMetaWrite.Error())
 		return
 	}
-	if n > remaining {
-		_ = f.Truncate(off)
-		_ = f.Close()
-		writeErr(w, http.StatusRequestEntityTooLarge, "upload exceeds Upload-Length")
-		return
-	}
-	received := off + n
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	complete := received == total
-	if complete {
-		if err := f.Close(); err != nil {
-			writeErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		got, err := fileSHA256(part)
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		if got != hash {
-			_ = os.Remove(part)
-			_ = s.finalizeUploadMeta(id, hash, total, 0, false)
-			writeErr(w, http.StatusConflict, "sha256 mismatch")
-			return
-		}
-		if err := os.Rename(part, ready); err != nil {
-			writeErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-	} else {
-		_ = f.Close()
-	}
-	if err := s.finalizeUploadMeta(id, hash, total, received, complete); err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"sha256": hash, "received_size": received, "expected_size": total, "complete": complete})
+	writeJSON(w, http.StatusOK, map[string]any{"sha256": hash, "received_size": total, "expected_size": total, "complete": true})
 }
 
 func (s *HTTPServer) headObject(w http.ResponseWriter, r *http.Request) {
@@ -611,13 +606,6 @@ func (s *HTTPServer) headObject(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "upload not found")
 		return
 	}
-	var offset int64
-	if st, err := os.Stat(s.store.readyPath(id, hash)); err == nil {
-		offset = st.Size()
-	} else if st, err := os.Stat(s.store.partPath(id, hash)); err == nil {
-		offset = st.Size()
-	}
-	w.Header().Set("Upload-Offset", strconv.FormatInt(offset, 10))
 	w.Header().Set("Upload-Length", strconv.FormatInt(u.ExpectedSize, 10))
 	if u.Complete {
 		w.Header().Set("Upload-Complete", "1")
@@ -630,10 +618,12 @@ func (s *HTTPServer) headObject(w http.ResponseWriter, r *http.Request) {
 
 func (s *HTTPServer) verifySession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	gate := s.getGate(id)
+	gate, releaseGate := s.acquireGate(id)
+	defer releaseGate()
 	gate.Lock()
 	defer gate.Unlock()
-	lock := s.getMetaLock(id)
+	lock, releaseLock := s.acquireMetaLock(id)
+	defer releaseLock()
 	lock.Lock()
 	defer lock.Unlock()
 	m, err := s.store.LoadSession(id)
@@ -685,7 +675,8 @@ func (s *HTTPServer) commitSession(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	gate := s.getGate(id)
+	gate, releaseGate := s.acquireGate(id)
+	defer releaseGate()
 	gate.Lock()
 	defer gate.Unlock()
 	s.store.commitMu.Lock()
@@ -1004,25 +995,26 @@ func (s *HTTPServer) rotateToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *HTTPServer) webIndex(w http.ResponseWriter, r *http.Request) {
-	s.serveWebFile(w, "web/index.html")
+	s.serveWebFile(w, r, "web/index.html")
 }
 
 func (s *HTTPServer) webAsset(name string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) { s.serveWebFile(w, name) }
+	return func(w http.ResponseWriter, r *http.Request) { s.serveWebFile(w, r, name) }
 }
 
-func (s *HTTPServer) serveWebFile(w http.ResponseWriter, name string) {
-	var data []byte
+func (s *HTTPServer) serveWebFile(w http.ResponseWriter, r *http.Request, name string) {
+	var f fs.File
 	var err error
 	if s.web != nil {
-		data, err = fs.ReadFile(s.web, name)
+		f, err = s.web.Open(name)
 	} else {
-		data, err = embeddedWeb.ReadFile(name)
+		f, err = embeddedWeb.Open(name)
 	}
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "web asset not found")
 		return
 	}
+	defer f.Close()
 	if ct := mime.TypeByExtension(filepath.Ext(name)); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
@@ -1032,6 +1024,14 @@ func (s *HTTPServer) serveWebFile(w http.ResponseWriter, name string) {
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
+	if rs, ok := f.(io.ReadSeeker); ok {
+		var modTime time.Time
+		if info, statErr := f.Stat(); statErr == nil {
+			modTime = info.ModTime()
+		}
+		http.ServeContent(w, r, filepath.Base(name), modTime, rs)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	_, _ = io.Copy(w, f)
 }

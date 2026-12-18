@@ -149,3 +149,39 @@ func TestDAVRenameCustomAnonymousDisabled(t *testing.T) {
 		t.Fatalf("custom directory changed: %q -> %q (%v)", dir, a.Directory, err)
 	}
 }
+
+func TestDAVSnapshotCredentialChanges(t *testing.T) {
+	d, _ := newConcurrencyDAV(t)
+	if _, err := d.accountSnapshot(); err != nil {
+		t.Fatal(err)
+	}
+	save := func(password string, disabled bool) {
+		t.Helper()
+		b, err := json.Marshal(map[string]any{"username": "newuser", "password": password, "disabled": disabled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		d.admin(w, httptest.NewRequest("POST", "http://local/api", strings.NewReader(string(b))))
+		if w.Code != 200 {
+			t.Fatalf("save returned %d", w.Code)
+		}
+	}
+	first, second := t.Name()+"-a", t.Name()+"-b"
+	save(first, false)
+	if !d.authenticate("newuser", first) {
+		t.Fatal("new account unavailable")
+	}
+	save(second, false)
+	if d.authenticate("newuser", first) || !d.authenticate("newuser", second) {
+		t.Fatal("stale credential after password change")
+	}
+	save("", true)
+	if d.authenticate("newuser", second) {
+		t.Fatal("disabled account still authenticated")
+	}
+	save("", false)
+	if !d.authenticate("newuser", second) {
+		t.Fatal("re-enabled account unavailable")
+	}
+}

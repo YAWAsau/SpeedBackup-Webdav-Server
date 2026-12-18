@@ -22,8 +22,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/webdav"
@@ -50,6 +52,18 @@ type davAccount struct {
 	Directory       string `json:"directory,omitempty"`
 	SharedDirectory bool   `json:"shared_directory,omitempty"`
 }
+type davAccountEntry struct {
+	account      davAccount
+	version      string
+	canonicalDir string
+}
+type davAccountSnapshot struct {
+	accounts      map[string]davAccountEntry
+	errs          map[string]error
+	names         []string
+	rootAnonymous string
+	rootAnonErr   error
+}
 type davService struct {
 	activity davActivity
 	store    *Store
@@ -57,6 +71,8 @@ type davService struct {
 	gates    map[string]*davMutationGate
 	locks    map[string]webdav.LockSystem
 	cache    map[string]davAuthCache
+	snapMu   sync.Mutex
+	snap     atomic.Pointer[davAccountSnapshot]
 }
 type davAuthCache struct {
 	credential [32]byte
@@ -67,14 +83,95 @@ type davAuthCache struct {
 func newDAVService(store *Store) *davService {
 	return &davService{store: store, gates: map[string]*davMutationGate{}, locks: map[string]webdav.LockSystem{}, cache: map[string]davAuthCache{}}
 }
-func (d *davService) load(user string) (davAccount, string, error) {
+func (d *davService) invalidateAccountCache() {
+	d.snapMu.Lock()
+	d.snap.Store(nil)
+	d.snapMu.Unlock()
+}
+func (d *davService) accountSnapshot() (*davAccountSnapshot, error) {
+	if s := d.snap.Load(); s != nil {
+		return s, nil
+	}
+	d.snapMu.Lock()
+	defer d.snapMu.Unlock()
+	if s := d.snap.Load(); s != nil {
+		return s, nil
+	}
+	s, err := d.buildAccountSnapshot()
+	if err != nil {
+		return nil, err
+	}
+	d.snap.Store(s)
+	return s, nil
+}
+func (d *davService) buildAccountSnapshot() (*davAccountSnapshot, error) {
+	aliases, namesVersion, err := d.accountAliases()
+	if err != nil {
+		return nil, err
+	}
+	s := &davAccountSnapshot{
+		accounts: map[string]davAccountEntry{},
+		errs:     map[string]error{},
+		names:    []string{},
+	}
+	entries, err := os.ReadDir(d.store.internal("webdav-users"))
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	type rawEntry struct {
+		key  string
+		name string
+	}
+	raw := make([]rawEntry, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		key := entry.Name()
+		name := key
+		if renamed, ok := aliases[key]; ok {
+			name = renamed
+		}
+		raw = append(raw, rawEntry{key: key, name: name})
+	}
+	sort.Slice(raw, func(i, j int) bool { return raw[i].name < raw[j].name })
+	ambiguousAnon := false
+	for _, r := range raw {
+		s.names = append(s.names, r.name)
+		a, version, loadErr := d.loadAccountFromDisk(r.name, r.key, namesVersion)
+		if loadErr != nil {
+			s.errs[r.name] = loadErr
+			if s.rootAnonErr == nil {
+				s.rootAnonErr = loadErr
+			}
+			continue
+		}
+		canonKey := r.name
+		if dir, err := canonicalDirectory(d.accountDirectory(a)); err == nil {
+			canonKey = dir
+			if runtime.GOOS == "windows" {
+				canonKey = strings.ToLower(canonKey)
+			}
+		}
+		s.accounts[r.name] = davAccountEntry{account: a, version: version, canonicalDir: canonKey}
+		if a.Anonymous && !a.Disabled && !ambiguousAnon {
+			if s.rootAnonymous != "" {
+				s.rootAnonymous = ""
+				ambiguousAnon = true
+			} else {
+				s.rootAnonymous = a.Username
+			}
+		}
+	}
+	return s, nil
+}
+func (d *davService) loadAccountFromDisk(user, key, namesVersion string) (davAccount, string, error) {
 	var a davAccount
 	if !davUsername.MatchString(user) {
 		return a, "", os.ErrNotExist
-	}
-	key, namesVersion, e := d.accountKey(user)
-	if e != nil {
-		return a, "", e
 	}
 	p, e := latestVersionFile(d.store.internal("webdav-users", key))
 	if e != nil {
@@ -93,6 +190,30 @@ func (d *davService) load(user string) (davAccount, string, error) {
 	}
 	a.Username = user
 	return a, p + "|" + namesVersion, e
+}
+func (d *davService) loadEntry(user string) (davAccountEntry, error) {
+	if !davUsername.MatchString(user) {
+		return davAccountEntry{}, os.ErrNotExist
+	}
+	s, err := d.accountSnapshot()
+	if err != nil {
+		return davAccountEntry{}, err
+	}
+	if loadErr, ok := s.errs[user]; ok {
+		return davAccountEntry{}, loadErr
+	}
+	entry, ok := s.accounts[user]
+	if !ok {
+		return davAccountEntry{}, os.ErrNotExist
+	}
+	return entry, nil
+}
+func (d *davService) load(user string) (davAccount, string, error) {
+	entry, err := d.loadEntry(user)
+	if err != nil {
+		return davAccount{}, "", err
+	}
+	return entry.account, entry.version, nil
 }
 func (d *davService) authenticate(user, password string) bool {
 	a, version, e := d.load(user)
@@ -124,17 +245,12 @@ func (d *davService) authenticate(user, password string) bool {
 	return true
 }
 func (d *davService) resources(user string) (*davMutationGate, webdav.LockSystem) {
+	key := user
+	if entry, err := d.loadEntry(user); err == nil && entry.canonicalDir != "" {
+		key = entry.canonicalDir
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	key := user
-	if a, _, err := d.load(user); err == nil {
-		if dir, err := canonicalDirectory(d.accountDirectory(a)); err == nil {
-			key = dir
-			if runtime.GOOS == "windows" {
-				key = strings.ToLower(key)
-			}
-		}
-	}
 	// All accounts coordinate physical mutation paths. Protocol locks are shared
 	// only by accounts exposing exactly the same canonical directory.
 	if d.gates[""] == nil {
@@ -148,29 +264,14 @@ func (d *davService) resources(user string) (*davMutationGate, webdav.LockSystem
 
 // Never choose an arbitrary directory when multiple anonymous shares exist.
 func (d *davService) rootAnonymousUser() (string, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	entries, err := d.accountNames()
-	if errors.Is(err, os.ErrNotExist) {
-		return "", nil
-	}
+	s, err := d.accountSnapshot()
 	if err != nil {
 		return "", err
 	}
-	user := ""
-	for _, entry := range entries {
-		a, _, err := d.load(entry)
-		if err != nil {
-			return "", err
-		}
-		if a.Anonymous && !a.Disabled {
-			if user != "" {
-				return "", nil
-			}
-			user = a.Username
-		}
+	if s.rootAnonErr != nil {
+		return "", s.rootAnonErr
 	}
-	return user, nil
+	return s.rootAnonymous, nil
 }
 
 func (d *davService) admin(w http.ResponseWriter, r *http.Request) {
@@ -292,6 +393,7 @@ func (d *davService) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delete(d.cache, req.Username)
+	d.invalidateAccountCache()
 	writeJSON(w, 200, map[string]any{"username": req.Username, "disabled": a.Disabled, "path": "/"})
 }
 

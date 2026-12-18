@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // Internal publication coordination, separate from the standard WebDAV lock
@@ -19,21 +20,27 @@ type davMutationGate struct {
 	changed chan struct{}
 	active  map[*davMutationWaiter]bool
 	waiting []*davMutationWaiter
+	epoch   atomic.Uint64
 }
 type davMutationWaiter struct{ paths []string }
 
 func (g *davMutationGate) acquireNames(ctx context.Context, directory string, names []string) (func(), error) {
 	for {
+		before := g.epoch.Load()
 		keys, err := davMutationPaths(directory, names...)
 		if err != nil {
 			return nil, err
 		}
-		release, err := g.acquire(ctx, keys)
+		release, waited, after, err := g.acquireTracked(ctx, keys)
 		if err != nil {
 			return nil, err
 		}
-		// A queued directory operation may have changed a symlink alias. Resolve
-		// again after acquiring the lease, and retry if its physical target moved.
+		if !waited && after == before {
+			return release, nil
+		}
+		// A queued or concurrent directory operation may have changed a symlink
+		// alias. Resolve again after acquiring the lease, and retry if its
+		// physical target moved.
 		current, err := davMutationPaths(directory, names...)
 		if err == nil && slices.Equal(keys, current) {
 			return release, nil
@@ -57,6 +64,10 @@ func davPathsOverlap(a, b []string) bool {
 }
 func (g *davMutationGate) notify() { close(g.changed); g.changed = make(chan struct{}) }
 func (g *davMutationGate) acquire(ctx context.Context, paths []string) (func(), error) {
+	release, _, _, err := g.acquireTracked(ctx, paths)
+	return release, err
+}
+func (g *davMutationGate) acquireTracked(ctx context.Context, paths []string) (func(), bool, uint64, error) {
 	g.mu.Lock()
 	if g.changed == nil {
 		g.changed = make(chan struct{})
@@ -72,12 +83,13 @@ func (g *davMutationGate) acquire(ctx context.Context, paths []string) (func(), 
 			}
 		}
 	}
+	waited := false
 	for {
 		if err := ctx.Err(); err != nil {
 			remove()
 			g.notify()
 			g.mu.Unlock()
-			return nil, err
+			return nil, waited, 0, err
 		}
 		blocked := false
 		for p := range g.active {
@@ -100,10 +112,20 @@ func (g *davMutationGate) acquire(ctx context.Context, paths []string) (func(), 
 		if !blocked {
 			remove()
 			g.active[w] = true
+			epoch := g.epoch.Load()
 			g.mu.Unlock()
 			var once sync.Once
-			return func() { once.Do(func() { g.mu.Lock(); delete(g.active, w); g.notify(); g.mu.Unlock() }) }, nil
+			return func() {
+				once.Do(func() {
+					g.mu.Lock()
+					delete(g.active, w)
+					g.epoch.Add(1)
+					g.notify()
+					g.mu.Unlock()
+				})
+			}, waited, epoch, nil
 		}
+		waited = true
 		changed := g.changed
 		g.mu.Unlock()
 		select {

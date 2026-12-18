@@ -1,7 +1,7 @@
 package sbserver
 
 const (
-	ServerVersion  = "0.3.18-webdav19-accounts2"
+	ServerVersion  = "0.3.21-webdav22"
 	ProtocolMajor  = 1
 	ProtocolMinor  = 0
 	ManifestSchema = "speedbackup.server.manifest.v1"

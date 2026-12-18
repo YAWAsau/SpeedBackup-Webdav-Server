@@ -6,7 +6,7 @@
   #define MyAppId "{{A6FBD59E-1B48-4F89-9F4B-7C6D40D9B841}"
 #endif
 #ifndef MyAppVersion
-  #define MyAppVersion "0.3.10-webdav11"
+  #define MyAppVersion "0.3.21-webdav22"
 #endif
 #ifndef MyServiceName
   #define MyServiceName "SpeedBackupServer"

@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 )
 
 // Storage keys never change. One atomically published manifest changes the
@@ -58,30 +57,11 @@ func (d *davService) accountKey(user string) (string, string, error) {
 }
 
 func (d *davService) accountNames() ([]string, error) {
-	aliases, _, err := d.accountAliases()
+	s, err := d.accountSnapshot()
 	if err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(d.store.internal("webdav-users"))
-	if errors.Is(err, os.ErrNotExist) {
-		return []string{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	names := []string{}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if renamed, ok := aliases[name]; ok {
-			name = renamed
-		}
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names, nil
+	return append([]string(nil), s.names...), nil
 }
 
 func (d *davService) renameAccount(w http.ResponseWriter, r *http.Request) {
@@ -152,5 +132,6 @@ func (d *davService) renameAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	delete(d.cache, req.Username)
 	delete(d.cache, req.NewUsername)
+	d.invalidateAccountCache()
 	writeJSON(w, 200, map[string]string{"username": req.NewUsername, "directory": d.accountDirectory(a)})
 }

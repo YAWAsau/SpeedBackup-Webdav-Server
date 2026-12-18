@@ -1,5 +1,6 @@
-# SpeedBackup Webdav Server v0.3.14-webdav15
+# SpeedBackup Server v0.3.21-webdav22
 
+[v0.3.21-webdav22 更新日誌與物件 API 升級說明](docs/RELEASE_0.3.21.md)
 
 Windows / Linux 開源 WebDAV 備份伺服器，提供管理網頁、帳號與目錄管理、即時傳輸監看及內網 mDNS 公告。
 
@@ -260,8 +261,8 @@ speedbackup-server debug-export --root "服務資料目錄" --output "speedbacku
 傳輸中取樣 50ms，進度條平滑過渡至已收到的數值，不推測未傳輸的 bytes。開啟減少動畫時不使用過渡。只有進度變動時傳送 active delta；開始／完成／失敗、重連與首次讀取傳回完整最近 200 筆紀錄。舊 API 呼叫保留完整回應；閒置維持 25 秒長輪詢，背景頁面停止監看。
 
 
-## 液態玻璃與字型
-在「設定 → 介面材質」選擇液態玻璃；預設保留經典。四種主題均支援透光表面，選擇經典可關閉效果。支援減少動畫及瀏覽器的減少透明度／高對比降級。
+## 外觀與字型
+設定提供跟隨系統、深色、純黑和白色主題，可調整強調色、密度及動畫。舊有星空與材質選擇不再提供。
 
 介面內附未修改的 OPPO Sans 4.0，統一 Regular 字重。首次載入字型約 23 MB，後續使用長效快取。Copyright 2024 Guangdong OPPO Mobile Telecommunications Corp., Ltd.
 專案程式碼採 GPL-3.0-only；字型適用其獨立 OPPO Sans Fonts License Agreement，詳見 `internal/sbserver/web/OPPO-Sans-LICENSE.txt` 及 `THIRD_PARTY_NOTICES.txt`。官方原始字型來源：https://www.coloros.com/article/A00000074/ 。字型不可修改或獨立散布，隨附授權允許與軟體一同嵌入及散布。
@@ -277,17 +278,6 @@ speedbackup-server debug-export --root "服務資料目錄" --output "speedbacku
 桌面提示會自動同步 WebUI 外觀，以正常大小置頂；取消成功後自動關閉。設定列出已配對手機、指紋與狀態，刪除授權後手機須重新批准。視窗異常時會停止心跳、嘗試暫停關機並關閉，診斷位於 `%LOCALAPPDATA%\SpeedBackup\desktop-last-error.log`。大小與速度顯示採 1024 進位，使用 Windows 習慣的 KB／MB／GB 標示。
 
 本版保留每次手動確認及電腦端 60 秒倒數；不包含 conf 預授權的 30 秒無人值守模式。
-
-### miuix 介面風格（測試版）
-
-設定 → 介面風格 → miuix：中性底色、圓角分組與簡潔按鈕；支援四種明暗主題及三種強調色，保留 OPPO Sans Regular。Windows 桌面提示自動同步。此為參考 [Miuix](https://github.com/compose-miuix-ui/miuix) 設計的原生 CSS／GDI+ 實作，未嵌入 Compose 元件或複製其程式碼。
-
-
-### 動態星空配色（測試版）
-
-設定 → 主題 → 動態星空，可搭配經典、液態玻璃及 miuix。沿用模塊的彩色星點、極光、流星及原創伺服器圖示；面板採 45% 不透明度，星空不套背景模糊。一般玻璃主題保持原效果。
-WebUI 動畫上限 30 fps、像素倍率上限 1.5；背景分頁及離開頁面時暫停，星空固定播放，沒有動畫開關；系統及舊版減少動畫設定不會停止星空，背景分頁仍暫停。Windows 獨立提示窗同步星空配色，最小化及鎖定時不推進粒子動畫，不需要 Edge。此項更新不改變配對或關機授權規則。
-
 
 ### 區網自動發現（DNS-SD）
 

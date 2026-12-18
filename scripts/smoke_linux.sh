@@ -28,32 +28,17 @@ SESSION_JSON="$(json_post /api/v1/sessions "$BODY")"
 SESSION_ID="$(printf '%s' "$SESSION_JSON" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
 [ -n "$SESSION_ID" ]
 
-printf '%s' 'SpeedBackup Server resumable smoke payload 0123456789abcdefghijklmnopqrstuvwxyz' > "$TMP/payload.bin"
+printf '%s' 'SpeedBackup Server smoke payload 0123456789abcdefghijklmnopqrstuvwxyz' > "$TMP/payload.bin"
 SIZE="$(wc -c < "$TMP/payload.bin" | tr -d '[:space:]')"
 SHA="$(sha256sum "$TMP/payload.bin" | awk '{print $1}')"
-FIRST=$((SIZE / 2))
-SECOND=$((SIZE - FIRST))
-dd if="$TMP/payload.bin" of="$TMP/chunk1.bin" bs=1 count="$FIRST" status=none
-dd if="$TMP/payload.bin" of="$TMP/chunk2.bin" bs=1 skip="$FIRST" count="$SECOND" status=none
-
-echo "[4/10] resumable PATCH part 1"
-curl -fsS -X PATCH -H "$AUTH" -H 'Content-Type: application/octet-stream' \
-  -H "Upload-Offset: 0" -H "Upload-Length: $SIZE" \
-  --data-binary @"$TMP/chunk1.bin" \
-  "$BASE_URL/api/v1/sessions/$SESSION_ID/objects/$SHA" > "$TMP/part1.json"
-grep -q '"complete":false' "$TMP/part1.json"
-
-echo "[5/10] HEAD resume state"
-curl -fsSI -H "$AUTH" "$BASE_URL/api/v1/sessions/$SESSION_ID/objects/$SHA" > "$TMP/head.txt"
-grep -qi "^upload-offset: $FIRST" "$TMP/head.txt"
-grep -qi "^upload-length: $SIZE" "$TMP/head.txt"
-
-echo "[6/10] resumable PATCH part 2 + verify"
-curl -fsS -X PATCH -H "$AUTH" -H 'Content-Type: application/octet-stream' \
-  -H "Upload-Offset: $FIRST" -H "Upload-Length: $SIZE" \
-  --data-binary @"$TMP/chunk2.bin" \
-  "$BASE_URL/api/v1/sessions/$SESSION_ID/objects/$SHA" > "$TMP/part2.json"
-grep -q '"complete":true' "$TMP/part2.json"
+echo "[4/10] PUT complete object"
+url="$BASE_URL/api/v1/sessions/$SESSION_ID/objects/$SHA"
+curl -fsS -X PUT -H "$AUTH" --data-binary @"$TMP/payload.bin" "$url" > "$TMP/put.json"
+grep -q '"complete":true' "$TMP/put.json"
+echo "[5/10] inspect object"
+curl -fsSI -H "$AUTH" "$url" > "$TMP/head.txt"
+grep -qi '^upload-complete: 1' "$TMP/head.txt"
+echo "[6/10] verify"
 curl -fsS -H "$AUTH" -X POST "$BASE_URL/api/v1/sessions/$SESSION_ID/verify" > "$TMP/verify.json"
 grep -q '"verified":true' "$TMP/verify.json"
 

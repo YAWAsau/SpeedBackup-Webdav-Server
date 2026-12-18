@@ -84,26 +84,19 @@ func TestHTTPProtocolSmoke(t *testing.T) {
 		t.Fatal("empty session id")
 	}
 
-	payload := []byte("SpeedBackup Server Go resumable payload 0123456789abcdefghijklmnopqrstuvwxyz")
+	payload := []byte("SpeedBackup Server Go object payload 0123456789abcdefghijklmnopqrstuvwxyz")
 	sum := sha256.Sum256(payload)
 	hash := hex.EncodeToString(sum[:])
-	first := len(payload) / 2
-	p1 := payload[:first]
-	p2 := payload[first:]
 	u := ts.URL + "/api/v1/sessions/" + cr.Session.ID + "/objects/" + hash
-	b = expectStatus(t, doReq(t, c, "PATCH", u, token, p1, map[string]string{"Content-Type": "application/octet-stream", "Upload-Offset": "0", "Upload-Length": strconv.Itoa(len(payload))}), 200)
-	if !strings.Contains(string(b), `"complete":false`) {
-		t.Fatalf("part1=%s", b)
-	}
+	headers := map[string]string{"Upload-Length": strconv.Itoa(len(payload))}
+	expectStatus(t, doReq(t, c, "PATCH", u, token, payload[:1], headers), http.StatusMethodNotAllowed)
+	expectStatus(t, doReq(t, c, "PUT", u, token, payload[:1], headers), http.StatusBadRequest)
 	r := doReq(t, c, "HEAD", u, token, nil, nil)
 	expectStatus(t, r, 200)
-	if r.Header.Get("Upload-Offset") != strconv.Itoa(first) {
-		t.Fatalf("offset=%q", r.Header.Get("Upload-Offset"))
+	if r.Header.Get("Upload-Complete") != "0" {
+		t.Fatal("short PUT accepted")
 	}
-	if r.Header.Get("Upload-Length") != strconv.Itoa(len(payload)) {
-		t.Fatalf("length=%q", r.Header.Get("Upload-Length"))
-	}
-	b = expectStatus(t, doReq(t, c, "PATCH", u, token, p2, map[string]string{"Content-Type": "application/octet-stream", "Upload-Offset": strconv.Itoa(first), "Upload-Length": strconv.Itoa(len(payload))}), 200)
+	b = expectStatus(t, doReq(t, c, "PUT", u, token, payload, headers), 200)
 	if !strings.Contains(string(b), `"complete":true`) {
 		t.Fatalf("part2=%s", b)
 	}
@@ -164,7 +157,7 @@ func TestConcurrentUploadsDoNotLoseSessionMetadata(t *testing.T) {
 			sum := sha256.Sum256(p)
 			h := hex.EncodeToString(sum[:])
 			u := ts.URL + "/api/v1/sessions/" + cr.Session.ID + "/objects/" + h
-			r := doReq(t, ts.Client(), "PATCH", u, token, p, map[string]string{"Content-Type": "application/octet-stream", "Upload-Offset": "0", "Upload-Length": strconv.Itoa(len(p))})
+			r := doReq(t, ts.Client(), "PUT", u, token, p, map[string]string{"Content-Type": "application/octet-stream", "Upload-Length": strconv.Itoa(len(p))})
 			bb := readBody(t, r)
 			if r.StatusCode != 200 {
 				errs <- string(bb)
@@ -256,14 +249,14 @@ func TestHashMismatchClearsPartSoUploadCanRetry(t *testing.T) {
 	sum := sha256.Sum256(good)
 	h := hex.EncodeToString(sum[:])
 	u := ts.URL + "/api/v1/sessions/" + cr.Session.ID + "/objects/" + h
-	r := doReq(t, ts.Client(), "PATCH", u, token, bad, map[string]string{"Content-Type": "application/octet-stream", "Upload-Offset": "0", "Upload-Length": strconv.Itoa(len(good))})
+	r := doReq(t, ts.Client(), "PUT", u, token, bad, map[string]string{"Content-Type": "application/octet-stream", "Upload-Length": strconv.Itoa(len(good))})
 	expectStatus(t, r, http.StatusConflict)
 	r = doReq(t, ts.Client(), "HEAD", u, token, nil, nil)
 	expectStatus(t, r, http.StatusOK)
-	if got := r.Header.Get("Upload-Offset"); got != "0" {
-		t.Fatalf("offset after hash mismatch=%q want 0", got)
+	if got := r.Header.Get("Upload-Complete"); got != "0" {
+		t.Fatalf("complete after hash mismatch=%q want 0", got)
 	}
-	b = expectStatus(t, doReq(t, ts.Client(), "PATCH", u, token, good, map[string]string{"Content-Type": "application/octet-stream", "Upload-Offset": "0", "Upload-Length": strconv.Itoa(len(good))}), http.StatusOK)
+	b = expectStatus(t, doReq(t, ts.Client(), "PUT", u, token, good, map[string]string{"Content-Type": "application/octet-stream", "Upload-Length": strconv.Itoa(len(good))}), http.StatusOK)
 	if !strings.Contains(string(b), `"complete":true`) {
 		t.Fatalf("retry did not complete: %s", b)
 	}
